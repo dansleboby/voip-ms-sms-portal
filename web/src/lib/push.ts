@@ -49,9 +49,14 @@ export function serviceWorker(): Promise<ServiceWorkerRegistration | null> {
         ? navigator.serviceWorker
             .register('/sw.js')
             .then(() => navigator.serviceWorker.ready)
+            .then((reg) => {
+              // The installed app says so: notification clicks then go to it, not to a browser tab.
+              if (isInstalled()) reg.active?.postMessage({ type: 'app' });
+              return reg;
+            })
             .catch(() => null)
         : Promise.resolve(null);
-    // Clicking a notification focuses an open tab and asks it to show the conversation.
+    // Clicking a notification focuses an open window and asks it to show the conversation.
     navigator.serviceWorker?.addEventListener('message', (event: MessageEvent<{ type?: string; url?: string }>) => {
       if (event.data?.type === 'open' && event.data.url?.startsWith('/')) {
         const [pathname, search] = event.data.url.split('?');
