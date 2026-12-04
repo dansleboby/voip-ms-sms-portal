@@ -34,13 +34,69 @@ self.addEventListener('push', (event) => {
   event.waitUntil(Promise.all(work));
 });
 
+/*
+ * The installed app and a browser tab are both windows of the portal: on
+ * Android, a tab left open in Chrome would take the click from the app. The
+ * app's windows say so when they open (message "app"); the worker keeps their
+ * ids, and when the app was last seen, in IndexedDB, since it is stopped and
+ * started again between pushes.
+ */
+const APP_FORGOTTEN_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+
+function remembered(mode, use) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('sms-portal-sw', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('values');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('values', mode);
+      const request = use(tx.objectStore('values'));
+      tx.oncomplete = () => {
+        db.close();
+        resolve(request.result);
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+const recall = (key) => remembered('readonly', (store) => store.get(key)).catch(() => undefined);
+const remember = (key, value) => remembered('readwrite', (store) => store.put(value, key)).catch(() => undefined);
+
+/**
+ * The window a notification click goes to; null to open a new one. An app
+ * window first. With the app installed on Android but closed, a new window,
+ * which Android opens in the app; elsewhere a new window is a browser tab, so
+ * an open tab, the visible one first.
+ */
+function pickWindow(windows, appIds, appSeenAt, now, android) {
+  const first = (list) => list.find((c) => c.visibilityState === 'visible') || list[0] || null;
+  const app = windows.filter((c) => appIds.includes(c.id));
+  if (app.length) return first(app);
+  return android && now - appSeenAt < APP_FORGOTTEN_AFTER_MS ? null : first(windows);
+}
+
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'app' || !event.source) return;
+  event.waitUntil(
+    (async () => {
+      const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).map((c) => c.id);
+      const ids = [...((await recall('appWindows')) || []), event.source.id];
+      await remember('appWindows', [...new Set(ids)].filter((id) => open.includes(id)));
+      await remember('appSeenAt', Date.now());
+    })(),
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const path = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const client = windows.find((c) => c.visibilityState === 'visible') || windows[0];
+      const appIds = (await recall('appWindows')) || [];
+      const appSeenAt = (await recall('appSeenAt')) || 0;
+      const client = pickWindow(windows, appIds, appSeenAt, Date.now(), /Android/.test(self.navigator.userAgent));
       if (client) {
         await client.focus().catch(() => undefined);
         client.postMessage({ type: 'open', url: path });
