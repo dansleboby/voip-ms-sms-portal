@@ -2,9 +2,9 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the running version is shown at the bottom of *Settings*.
 
-## Unreleased
+## 2.0.4 (2026-12-04)
 
-- On Android, a push notification opens the installed app, as it should, even with the portal also open in a Chrome tab. The tab used to come forward instead. The app finds out it is installed the next time it is opened.
+- On Android, a push notification opens the installed app, as it should, even with the portal also open in a Chrome tab. The tab used to come forward instead. The app finds out it is installed the next time it is opened ([#31](https://github.com/dansleboby/voip-ms-sms-portal/issues/31)).
 
 ## 2.0.3 (2026-11-03)
 
