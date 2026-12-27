@@ -37,9 +37,10 @@ self.addEventListener('push', (event) => {
 /*
  * The installed app and a browser tab are both windows of the portal: on
  * Android, a tab left open in Chrome would take the click from the app. The
- * app's windows say so when they open (message "app"); the worker keeps their
- * ids, and when the app was last seen, in IndexedDB, since it is stopped and
- * started again between pushes.
+ * app's windows say so (message "app") when they open, when a new worker takes
+ * over and each time they come back on screen; the worker keeps their ids, and
+ * when the app was last seen, in IndexedDB, since it is stopped and started
+ * again between pushes.
  */
 const APP_FORGOTTEN_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -64,16 +65,18 @@ const recall = (key) => remembered('readonly', (store) => store.get(key)).catch(
 const remember = (key, value) => remembered('readwrite', (store) => store.put(value, key)).catch(() => undefined);
 
 /**
- * The window a notification click goes to; null to open a new one. An app
- * window first. With the app installed on Android but closed, a new window,
- * which Android opens in the app; elsewhere a new window is a browser tab, so
- * an open tab, the visible one first.
+ * The window a notification click goes to; null to open a new one. With the
+ * app installed on Android, a new window unless the app is on screen: Android
+ * opens it in the app, and brings the app forward when it is already open,
+ * which focus() may fail to do for an app in the background. Elsewhere a new
+ * window is a browser tab, so an app window first, then an open tab, the
+ * visible ones first.
  */
 function pickWindow(windows, appIds, appSeenAt, now, android) {
-  const first = (list) => list.find((c) => c.visibilityState === 'visible') || list[0] || null;
+  const shown = (list) => list.find((c) => c.visibilityState === 'visible');
   const app = windows.filter((c) => appIds.includes(c.id));
-  if (app.length) return first(app);
-  return android && now - appSeenAt < APP_FORGOTTEN_AFTER_MS ? null : first(windows);
+  if (android && now - appSeenAt < APP_FORGOTTEN_AFTER_MS) return shown(app) || null;
+  return shown(app) || app[0] || shown(windows) || windows[0] || null;
 }
 
 self.addEventListener('message', (event) => {

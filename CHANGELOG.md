@@ -2,6 +2,10 @@
 
 All notable changes to this project. Versions follow [Semantic Versioning](https://semver.org/); the running version is shown at the bottom of *Settings*.
 
+## Unreleased
+
+- On Android, push notifications open the installed app reliably. Since 2.0.4 they could still open Chrome: the app only learned it was installed when it fully reloaded, which Android may not do for days. It now finds out as soon as it is on screen, and a notification also brings it forward when it was left open in the background ([#31](https://github.com/dansleboby/voip-ms-sms-portal/issues/31)).
+
 ## 2.0.4 (2026-12-04)
 
 - On Android, a push notification opens the installed app, as it should, even with the portal also open in a Chrome tab. The tab used to come forward instead. The app finds out it is installed the next time it is opened ([#31](https://github.com/dansleboby/voip-ms-sms-portal/issues/31)).

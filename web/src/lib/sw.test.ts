@@ -24,14 +24,22 @@ const app: Win = { id: 'app', visibilityState: 'hidden' };
 
 describe('Where a notification click goes', () => {
   it('goes to the installed app rather than a browser tab', () => {
-    expect(worker.pickWindow([tab, app], ['app'], now - DAY, now, true)).toBe(app);
     expect(worker.pickWindow([{ ...tab, visibilityState: 'visible' }, app], ['app'], now - DAY, now, false)).toBe(app);
     const shown: Win = { id: 'app2', visibilityState: 'visible' };
     expect(worker.pickWindow([app, shown], ['app', 'app2'], now, now, true)).toBe(shown);
+    expect(worker.pickWindow([{ ...tab, visibilityState: 'visible' }, shown], ['app2'], now, now, true)).toBe(shown);
   });
 
   it('opens the app on Android when it is installed but closed, even with a tab open', () => {
     expect(worker.pickWindow([tab], ['gone'], now - DAY, now, true)).toBeNull();
+    expect(worker.pickWindow([{ ...tab, visibilityState: 'visible' }], [], now - DAY, now, true)).toBeNull();
+  });
+
+  it('has Android bring back the app when it is open but not on screen', () => {
+    // focus() may leave an app in the background where it is; a new window brings it forward.
+    expect(worker.pickWindow([tab, app], ['app'], now - DAY, now, true)).toBeNull();
+    // A computer focuses its window.
+    expect(worker.pickWindow([tab, app], ['app'], now - DAY, now, false)).toBe(app);
   });
 
   it('keeps to an open tab where a new window would be another tab', () => {

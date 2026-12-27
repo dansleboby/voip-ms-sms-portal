@@ -39,6 +39,22 @@ export function pushSupport(): PushSupport {
   return 'ok';
 }
 
+/**
+ * The installed app tells the worker so: notification clicks then go to it,
+ * not to a browser tab. Once at startup is not enough. Right after a site
+ * update, the page still talks to the previous worker, which the new one
+ * replaces a moment later. And Android brings the app back on screen without
+ * reloading it, for days on end.
+ */
+function sayInstalled(reg: ServiceWorkerRegistration): void {
+  const tell = () => reg.active?.postMessage({ type: 'app' });
+  tell();
+  navigator.serviceWorker.addEventListener('controllerchange', tell);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') tell();
+  });
+}
+
 let registration: Promise<ServiceWorkerRegistration | null> | null = null;
 
 /** Registers /sw.js once; resolves with null where service workers are unavailable. */
@@ -50,8 +66,7 @@ export function serviceWorker(): Promise<ServiceWorkerRegistration | null> {
             .register('/sw.js')
             .then(() => navigator.serviceWorker.ready)
             .then((reg) => {
-              // The installed app says so: notification clicks then go to it, not to a browser tab.
-              if (isInstalled()) reg.active?.postMessage({ type: 'app' });
+              if (isInstalled()) sayInstalled(reg);
               return reg;
             })
             .catch(() => null)
